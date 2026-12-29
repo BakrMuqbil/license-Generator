@@ -36,37 +36,77 @@ export default function HomePage() {
   }, []);
 
   async function handleKeyFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const input = event.currentTarget;
+  const file = input.files?.[0];
+
+  if (!file) return;
+
+  setMessage('جارٍ قراءة ملف المفتاح...');
+  setMessageType('info');
+
+  const readFile = (): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result);
+        } else {
+          reject(new Error('تعذرت قراءة محتويات الملف.'));
+        }
+      };
+
+      reader.onerror = () => {
+        reject(new Error('فشل Android في قراءة الملف المحدد.'));
+      };
+
+      reader.onabort = () => {
+        reject(new Error('تم إلغاء قراءة الملف.'));
+      };
+
+      reader.readAsText(file);
+    });
+
+  try {
+    const pem = await readFile();
+
+    const seed = readEd25519Seed(
+      pem.replace(/^\uFEFF/, '').trim()
+    );
+
+    let secretKey: Uint8Array;
 
     try {
-      const pem = await file.text();
-      const seed = readEd25519Seed(pem);
-      const secretKey = validatePrivateKey(seed);
-
-      seed.fill(0);
-
-      secretKeyRef.current?.fill(0);
-      secretKeyRef.current = secretKey;
-
-      setKeyReady(true);
-      setKeyName(file.name);
-      setMessage('تم التحقق من المفتاح بنجاح. يمكنك إنشاء الترخيص.');
-      setMessageType('success');
-    } catch (error) {
-      secretKeyRef.current?.fill(0);
-      secretKeyRef.current = null;
-
-      setKeyReady(false);
-      setKeyName('');
-
-      setMessage(
-        error instanceof Error ? error.message : 'تعذر قراءة المفتاح.'
-      );
-      setMessageType('error');
+      secretKey = validatePrivateKey(seed);
     } finally {
-      event.target.value = '';
+      seed.fill(0);
     }
+
+    secretKeyRef.current?.fill(0);
+    secretKeyRef.current = secretKey;
+
+    setKeyReady(true);
+    setKeyName(file.name);
+
+    setMessage('المفتاح الخاص بك جاهز. يمكنك إنشاء الترخيص.');
+    setMessageType('success');
+  } catch (error) {
+    secretKeyRef.current?.fill(0);
+    secretKeyRef.current = null;
+
+    setKeyReady(false);
+    setKeyName('');
+
+    setMessage(
+      error instanceof Error
+        ? error.message
+        : 'حدث خطأ أثناء قراءة المفتاح.'
+    );
+
+    setMessageType('error');
+  } finally {
+    input.value = '';
+  }
   }
 
   function handleGenerate() {
