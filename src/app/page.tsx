@@ -1,17 +1,24 @@
-"use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
-import { generateLicense, readEd25519Seed, validatePrivateKey } from "@/lib/license";
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
+import {
+  generateLicense,
+  readEd25519Seed,
+  validatePrivateKey,
+} from '@/lib/license';
 
 export default function HomePage() {
-  const [deviceId, setDeviceId] = useState("");
-  const [license, setLicense] = useState("");
+  const [deviceId, setDeviceId] = useState('');
+  const [license, setLicense] = useState('');
   const [keyReady, setKeyReady] = useState(false);
-  const [keyName, setKeyName] = useState("");
-  const [message, setMessage] = useState("حمّل المفتاح الخاص للبدء.");
-  const [messageType, setMessageType] = useState<"info" | "success" | "error">("info");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [keyName, setKeyName] = useState('');
+  const [message, setMessage] = useState('حمّل المفتاح الخاص للبدء.');
+  const [messageType, setMessageType] = useState<
+    'info' | 'success' | 'error'
+  >('info');
+
   const secretKeyRef = useRef<Uint8Array | null>(null);
 
   useEffect(() => {
@@ -19,9 +26,11 @@ export default function HomePage() {
       secretKeyRef.current?.fill(0);
       secretKeyRef.current = null;
     };
-    window.addEventListener("pagehide", clearKey);
+
+    window.addEventListener('pagehide', clearKey);
+
     return () => {
-      window.removeEventListener("pagehide", clearKey);
+      window.removeEventListener('pagehide', clearKey);
       clearKey();
     };
   }, []);
@@ -29,107 +38,172 @@ export default function HomePage() {
   async function handleKeyFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+
     try {
       const pem = await file.text();
       const seed = readEd25519Seed(pem);
       const secretKey = validatePrivateKey(seed);
+
       seed.fill(0);
+
       secretKeyRef.current?.fill(0);
       secretKeyRef.current = secretKey;
+
       setKeyReady(true);
       setKeyName(file.name);
-      setMessage("تم التحقق من المفتاح بنجاح. يمكنك إنشاء الترخيص.");
-      setMessageType("success");
+      setMessage('تم التحقق من المفتاح بنجاح. يمكنك إنشاء الترخيص.');
+      setMessageType('success');
     } catch (error) {
       secretKeyRef.current?.fill(0);
       secretKeyRef.current = null;
+
       setKeyReady(false);
-      setKeyName("");
-      setMessage(error instanceof Error ? error.message : "تعذر قراءة المفتاح.");
-      setMessageType("error");
+      setKeyName('');
+
+      setMessage(
+        error instanceof Error ? error.message : 'تعذر قراءة المفتاح.'
+      );
+      setMessageType('error');
     } finally {
-      event.target.value = "";
+      event.target.value = '';
     }
   }
 
   function handleGenerate() {
     try {
-      if (!secretKeyRef.current) throw new Error("حمّل ملف المفتاح الخاص أولًا.");
+      if (!secretKeyRef.current) {
+        throw new Error('حمّل ملف المفتاح الخاص أولًا.');
+      }
+
       const result = generateLicense(deviceId, secretKeyRef.current);
+
       setLicense(result);
-      setMessage("تم إنشاء الترخيص بنجاح.");
-      setMessageType("success");
+      setMessage('تم إنشاء الترخيص بنجاح.');
+      setMessageType('success');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "حدث خطأ أثناء إنشاء الترخيص.");
-      setMessageType("error");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'حدث خطأ أثناء إنشاء الترخيص.'
+      );
+      setMessageType('error');
     }
   }
 
   async function handleCopy() {
     if (!license) return;
+
     try {
       await navigator.clipboard.writeText(license);
-      setMessage("تم نسخ الترخيص.");
-      setMessageType("success");
+      setMessage('تم نسخ الترخيص.');
+      setMessageType('success');
     } catch {
-      setMessage("تعذر النسخ تلقائيًا. حدّد النص وانسخه يدويًا.");
-      setMessageType("error");
+      setMessage('تعذر النسخ تلقائيًا. حدّد النص وانسخه يدويًا.');
+      setMessageType('error');
     }
   }
 
   function handleClear() {
-    setDeviceId("");
-    setLicense("");
-    setMessage("تم مسح البيانات. المفتاح ما زال محمّلًا في الذاكرة.");
-    setMessageType("info");
+    setDeviceId('');
+    setLicense('');
+    setMessage('تم مسح البيانات. المفتاح ما زال محمّلًا في الذاكرة.');
+    setMessageType('info');
   }
 
   function handleUnloadKey() {
     secretKeyRef.current?.fill(0);
     secretKeyRef.current = null;
+
     setKeyReady(false);
-    setKeyName("");
-    setLicense("");
-    setMessage("تم تفريغ المفتاح من الذاكرة.");
-    setMessageType("info");
+    setKeyName('');
+    setLicense('');
+
+    setMessage('تم تفريغ المفتاح من الذاكرة.');
+    setMessageType('info');
   }
 
   return (
     <main className="page-shell">
       <div className="ambient ambient-one" aria-hidden="true" />
       <div className="ambient ambient-two" aria-hidden="true" />
+
       <section className="generator-card">
         <header className="hero">
           <div className="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 48 48" fill="none">
-              <path d="M24 4 40 10v12c0 10.2-6.8 17.7-16 22C14.8 39.7 8 32.2 8 22V10L24 4Z" stroke="currentColor" strokeWidth="2.5" />
-              <path d="m16.5 23.5 5 5 10-11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              <path
+                d="M24 4 40 10v12c0 10.2-6.8 17.7-16 22C14.8 39.7 8 32.2 8 22V10L24 4Z"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              />
+              <path
+                d="m16.5 23.5 5 5 10-11"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
           </div>
+
           <p className="eyebrow">INTERNET RESELLER MANAGER</p>
           <h1>مولّد التراخيص</h1>
-          <p className="hero-description">إنشاء ترخيص دائم وربطه بمعرّف الجهاز</p>
+          <p className="hero-description">
+            إنشاء ترخيص دائم وربطه بمعرّف الجهاز
+          </p>
         </header>
 
         <div className="form-content">
           <div className="key-panel">
             <div className="key-info">
-              <span className={`status-dot ${keyReady ? "ready" : ""}`} />
+              <span className={`status-dot ${keyReady ? 'ready' : ''}`} />
+
               <div>
-                <strong>{keyReady ? "المفتاح الخاص جاهز" : "المفتاح الخاص غير محمّل"}</strong>
-                <small>{keyReady ? keyName : "حمّل ملف license-private.pem من جهازك"}</small>
+                <strong>
+                  {keyReady
+                    ? 'المفتاح الخاص جاهز'
+                    : 'المفتاح الخاص غير محمّل'}
+                </strong>
+
+                <small>
+                  {keyReady
+                    ? keyName
+                    : 'حمّل ملف license-private.pem من جهازك'}
+                </small>
               </div>
             </div>
+
             <div className="key-actions">
-              <button className="key-button" type="button" onClick={() => fileInputRef.current?.click()}>
-                {keyReady ? "تغيير المفتاح" : "تحميل المفتاح"}
-              </button>
-              {keyReady && <button className="unload-button" type="button" onClick={handleUnloadKey}>تفريغ</button>}
+              <label className="key-button file-picker-button">
+                <span>
+                  {keyReady ? 'تغيير المفتاح' : 'تحميل المفتاح'}
+                </span>
+
+                <input
+                  className="file-input-overlay"
+                  type="file"
+                  accept=".pem,.txt,text/plain,application/x-pem-file,application/octet-stream"
+                  onChange={handleKeyFile}
+                  aria-label="تحميل ملف المفتاح الخاص"
+                />
+              </label>
+
+              {keyReady && (
+                <button
+                  className="unload-button"
+                  type="button"
+                  onClick={handleUnloadKey}
+                >
+                  تفريغ
+                </button>
+              )}
             </div>
-            <input ref={fileInputRef} className="hidden-input" type="file" accept=".pem,application/x-pem-file,text/plain" onChange={handleKeyFile} />
           </div>
 
-          <label className="field-label" htmlFor="device-id">معرّف الجهاز (Device ID)</label>
+          <label className="field-label" htmlFor="device-id">
+            معرّف الجهاز (Device ID)
+          </label>
+
           <input
             id="device-id"
             className="device-input"
@@ -143,37 +217,114 @@ export default function HomePage() {
             onChange={(event) => setDeviceId(event.target.value)}
           />
 
-          <button className="generate-button" type="button" onClick={handleGenerate} disabled={!keyReady || !deviceId.trim()}>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <button
+            className="generate-button"
+            type="button"
+            onClick={handleGenerate}
+            disabled={!keyReady || !deviceId.trim()}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             إنشاء الترخيص
           </button>
 
           <div className="output-heading">
-            <label className="field-label" htmlFor="license-output">كود الترخيص</label>
+            <label className="field-label" htmlFor="license-output">
+              كود الترخيص
+            </label>
             <span className="output-hint">يظهر هنا بعد الإنشاء</span>
           </div>
-          <textarea id="license-output" className="license-output" dir="ltr" readOnly value={license} placeholder="سيظهر كود الترخيص هنا..." />
+
+          <textarea
+            id="license-output"
+            className="license-output"
+            dir="ltr"
+            readOnly
+            value={license}
+            placeholder="سيظهر كود الترخيص هنا..."
+          />
 
           <div className="output-actions">
-            <button type="button" className="copy-button" onClick={handleCopy} disabled={!license}>
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" stroke="currentColor" strokeWidth="1.8"/></svg>
+            <button
+              type="button"
+              className="copy-button"
+              onClick={handleCopy}
+              disabled={!license}
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect
+                  x="8"
+                  y="8"
+                  width="12"
+                  height="12"
+                  rx="2"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+                <path
+                  d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+              </svg>
               نسخ الترخيص
             </button>
-            <button type="button" className="clear-button" onClick={handleClear}>مسح الحقول</button>
+
+            <button
+              type="button"
+              className="clear-button"
+              onClick={handleClear}
+            >
+              مسح الحقول
+            </button>
           </div>
 
-          <div className={`message-box ${messageType}`} role="status" aria-live="polite">
-            <span className="message-icon">{messageType === "success" ? "✓" : messageType === "error" ? "!" : "i"}</span>
+          <div
+            className={`message-box ${messageType}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="message-icon">
+              {messageType === 'success'
+                ? '✓'
+                : messageType === 'error'
+                  ? '!'
+                  : 'i'}
+            </span>
             {message}
           </div>
         </div>
 
         <footer className="security-note">
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2 17 5v5c0 4.3-2.9 7.5-7 9-4.1-1.5-7-4.7-7-9V5l7-3Z" stroke="currentColor" strokeWidth="1.4"/><path d="m7 10 2 2 4-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path
+              d="M10 2 17 5v5c0 4.3-2.9 7.5-7 9-4.1-1.5-7-4.7-7-9V5l7-3Z"
+              stroke="currentColor"
+              strokeWidth="1.4"
+            />
+            <path
+              d="m7 10 2 2 4-4"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
           المفتاح الخاص يُعالج على هذا الجهاز فقط ولا يتم رفعه أو تخزينه داخل التطبيق.
         </footer>
       </section>
-      <p className="copyright">أداة داخلية لإدارة تراخيص مدير موزعي الإنترنت</p>
+
+      <p className="copyright">
+        أداة داخلية لإدارة تراخيص مدير موزعي الإنترنت
+      </p>
     </main>
   );
-}
+};
