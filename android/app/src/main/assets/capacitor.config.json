@@ -1,0 +1,8 @@
+{
+	"appId": "com.bakr.licensegenerator",
+	"appName": "مولّد التراخيص",
+	"webDir": "out",
+	"android": {
+		"backgroundColor": "#f3f6fc"
+	}
+}
