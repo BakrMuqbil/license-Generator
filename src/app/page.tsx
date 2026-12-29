@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
+
 import {
   generateLicense,
   readEd25519Seed,
@@ -35,78 +36,69 @@ export default function HomePage() {
     };
   }, []);
 
+  // اختيار وقراءة المفتاح بالطريقة المستخدمة في مشروع النسخ الاحتياطي
   async function handleKeyFile(event: ChangeEvent<HTMLInputElement>) {
-  const input = event.currentTarget;
-  const file = input.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
 
-  if (!file) return;
+    if (!file) return;
 
-  setMessage('جارٍ قراءة ملف المفتاح...');
-  setMessageType('info');
+    setMessage('جارٍ قراءة ملف المفتاح...');
+    setMessageType('info');
 
-  const readFile = (): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          resolve(reader.result);
-        } else {
-          reject(new Error('تعذرت قراءة محتويات الملف.'));
-        }
-      };
-
-      reader.onerror = () => {
-        reject(new Error('فشل Android في قراءة الملف المحدد.'));
-      };
-
-      reader.onabort = () => {
-        reject(new Error('تم إلغاء قراءة الملف.'));
-      };
-
-      reader.readAsText(file);
-    });
-
-  try {
-    const pem = await readFile();
-
-    const seed = readEd25519Seed(
-      pem.replace(/^\uFEFF/, '').trim()
-    );
-
-    let secretKey: Uint8Array;
+    let seed: Uint8Array | null = null;
 
     try {
-      secretKey = validatePrivateKey(seed);
-    } finally {
+      // قراءة الملف مباشرة باستخدام File.text()
+      const pem = await file.text();
+
+      if (!pem.trim()) {
+        throw new Error('الملف المحدد فارغ.');
+      }
+
+      // استخراج المفتاح الخاص
+      seed = readEd25519Seed(
+        pem.replace(/^\uFEFF/, '').trim()
+      );
+
+      // التحقق من صحة المفتاح ومطابقته للمفتاح العام
+      const secretKey = validatePrivateKey(seed);
+
+      // التخلص من نسخة seed بعد التحقق
       seed.fill(0);
+      seed = null;
+
+      // استبدال المفتاح السابق بالمفتاح الجديد
+      secretKeyRef.current?.fill(0);
+      secretKeyRef.current = secretKey;
+
+      setKeyReady(true);
+      setKeyName(file.name);
+
+      setMessage('المفتاح الخاص بك جاهز. يمكنك إنشاء الترخيص.');
+      setMessageType('success');
+    } catch (error) {
+      // تنظيف البيانات عند فشل القراءة أو التحقق
+      seed?.fill(0);
+
+      secretKeyRef.current?.fill(0);
+      secretKeyRef.current = null;
+
+      setKeyReady(false);
+      setKeyName('');
+      setLicense('');
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'تعذر قراءة ملف المفتاح والتحقق منه.'
+      );
+
+      setMessageType('error');
+    } finally {
+      // السماح باختيار الملف نفسه مرة أخرى
+      input.value = '';
     }
-
-    secretKeyRef.current?.fill(0);
-    secretKeyRef.current = secretKey;
-
-    setKeyReady(true);
-    setKeyName(file.name);
-
-    setMessage('المفتاح الخاص بك جاهز. يمكنك إنشاء الترخيص.');
-    setMessageType('success');
-  } catch (error) {
-    secretKeyRef.current?.fill(0);
-    secretKeyRef.current = null;
-
-    setKeyReady(false);
-    setKeyName('');
-
-    setMessage(
-      error instanceof Error
-        ? error.message
-        : 'حدث خطأ أثناء قراءة المفتاح.'
-    );
-
-    setMessageType('error');
-  } finally {
-    input.value = '';
-  }
   }
 
   function handleGenerate() {
@@ -115,7 +107,14 @@ export default function HomePage() {
         throw new Error('حمّل ملف المفتاح الخاص أولًا.');
       }
 
-      const result = generateLicense(deviceId, secretKeyRef.current);
+      if (!deviceId.trim()) {
+        throw new Error('أدخل معرّف الجهاز أولًا.');
+      }
+
+      const result = generateLicense(
+        deviceId,
+        secretKeyRef.current
+      );
 
       setLicense(result);
       setMessage('تم إنشاء الترخيص بنجاح.');
@@ -126,6 +125,7 @@ export default function HomePage() {
           ? error.message
           : 'حدث خطأ أثناء إنشاء الترخيص.'
       );
+
       setMessageType('error');
     }
   }
@@ -135,7 +135,8 @@ export default function HomePage() {
 
     try {
       await navigator.clipboard.writeText(license);
-      setMessage('تم نسخ الترخيص.');
+
+      setMessage('تم نسخ الترخيص بنجاح.');
       setMessageType('success');
     } catch {
       setMessage('تعذر النسخ تلقائيًا. حدّد النص وانسخه يدويًا.');
@@ -146,7 +147,8 @@ export default function HomePage() {
   function handleClear() {
     setDeviceId('');
     setLicense('');
-    setMessage('تم مسح البيانات. المفتاح ما زال محمّلًا في الذاكرة.');
+
+    setMessage('تم مسح الحقول. المفتاح ما زال محمّلًا.');
     setMessageType('info');
   }
 
@@ -186,17 +188,31 @@ export default function HomePage() {
             </svg>
           </div>
 
-          <p className="eyebrow">INTERNET RESELLER MANAGER</p>
+          <p className="eyebrow">
+            INTERNET RESELLER MANAGER
+          </p>
+
           <h1>مولّد التراخيص</h1>
+
           <p className="hero-description">
             إنشاء ترخيص دائم وربطه بمعرّف الجهاز
           </p>
         </header>
 
         <div className="form-content">
-          <div className="key-panel">
+          {/* حالة المفتاح */}
+          <div
+            className="key-panel"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'stretch',
+            }}
+          >
             <div className="key-info">
-              <span className={`status-dot ${keyReady ? 'ready' : ''}`} />
+              <span
+                className={`status-dot ${keyReady ? 'ready' : ''}`}
+              />
 
               <div>
                 <strong>
@@ -213,34 +229,33 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="key-actions">
-              <label className="key-button file-picker-button">
-                <span>
-                  {keyReady ? 'تغيير المفتاح' : 'تحميل المفتاح'}
-                </span>
+            {/* حقل اختيار ملف حقيقي وظاهر مثل مشروع النسخ الاحتياطي */}
+            <input
+              type="file"
+              accept=".pem,.txt,text/plain,application/x-pem-file,application/octet-stream"
+              onChange={handleKeyFile}
+              aria-label="اختيار ملف المفتاح الخاص"
+              disabled={false}
+              className="block w-full text-sm"
+            />
 
-                <input
-                  className="file-input-overlay"
-                  type="file"
-                  accept=".pem,.txt,text/plain,application/x-pem-file,application/octet-stream"
-                  onChange={handleKeyFile}
-                  aria-label="تحميل ملف المفتاح الخاص"
-                />
-              </label>
-
-              {keyReady && (
-                <button
-                  className="unload-button"
-                  type="button"
-                  onClick={handleUnloadKey}
-                >
-                  تفريغ
-                </button>
-              )}
-            </div>
+            {keyReady && (
+              <button
+                type="button"
+                className="unload-button"
+                onClick={handleUnloadKey}
+                style={{ alignSelf: 'flex-start' }}
+              >
+                تفريغ المفتاح
+              </button>
+            )}
           </div>
 
-          <label className="field-label" htmlFor="device-id">
+          {/* معرّف الجهاز */}
+          <label
+            className="field-label"
+            htmlFor="device-id"
+          >
             معرّف الجهاز (Device ID)
           </label>
 
@@ -254,9 +269,12 @@ export default function HomePage() {
             spellCheck={false}
             placeholder="أدخل معرّف الجهاز هنا..."
             value={deviceId}
-            onChange={(event) => setDeviceId(event.target.value)}
+            onChange={(event) =>
+              setDeviceId(event.target.value)
+            }
           />
 
+          {/* إنشاء الترخيص */}
           <button
             className="generate-button"
             type="button"
@@ -272,14 +290,22 @@ export default function HomePage() {
                 strokeLinejoin="round"
               />
             </svg>
+
             إنشاء الترخيص
           </button>
 
+          {/* كود الترخيص */}
           <div className="output-heading">
-            <label className="field-label" htmlFor="license-output">
+            <label
+              className="field-label"
+              htmlFor="license-output"
+            >
               كود الترخيص
             </label>
-            <span className="output-hint">يظهر هنا بعد الإنشاء</span>
+
+            <span className="output-hint">
+              يظهر هنا بعد الإنشاء
+            </span>
           </div>
 
           <textarea
@@ -291,6 +317,7 @@ export default function HomePage() {
             placeholder="سيظهر كود الترخيص هنا..."
           />
 
+          {/* أزرار النتائج */}
           <div className="output-actions">
             <button
               type="button"
@@ -308,12 +335,14 @@ export default function HomePage() {
                   stroke="currentColor"
                   strokeWidth="1.8"
                 />
+
                 <path
                   d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"
                   stroke="currentColor"
                   strokeWidth="1.8"
                 />
               </svg>
+
               نسخ الترخيص
             </button>
 
@@ -326,6 +355,7 @@ export default function HomePage() {
             </button>
           </div>
 
+          {/* رسالة الحالة */}
           <div
             className={`message-box ${messageType}`}
             role="status"
@@ -338,10 +368,12 @@ export default function HomePage() {
                   ? '!'
                   : 'i'}
             </span>
+
             {message}
           </div>
         </div>
 
+        {/* تذييل الأمان */}
         <footer className="security-note">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path
@@ -349,6 +381,7 @@ export default function HomePage() {
               stroke="currentColor"
               strokeWidth="1.4"
             />
+
             <path
               d="m7 10 2 2 4-4"
               stroke="currentColor"
