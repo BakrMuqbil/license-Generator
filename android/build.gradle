@@ -1,9 +1,10 @@
-apply from: 'variables.gradle'
 
 plugins {
     id 'com.android.application' version '8.13.0' apply false
     id 'com.android.library' version '8.13.0' apply false
 }
+
+apply from: 'variables.gradle'
 
 task clean(type: Delete) {
     delete rootProject.buildDir
