@@ -44,6 +44,14 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --no-daemon
 
+      - name: Verify web assets are inside the APK
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" > apk-files.txt
+          for file in $(cd out && find _next -name '*.js'); do
+            grep -qF "assets/public/$file" apk-files.txt || { echo "Missing from APK: $file"; exit 1; }
+          done
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

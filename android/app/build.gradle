@@ -14,6 +14,12 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    // Android يتجاهل افتراضيًا مجلدات assets التي تبدأ بـ "_"، فيُحذف مجلد
+    // _next (كل ملفات JavaScript) من الـ APK. هذا النمط مطابق لقالب Capacitor.
+    androidResources {
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+
     buildTypes {
         release {
             minifyEnabled false

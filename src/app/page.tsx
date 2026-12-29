@@ -233,6 +233,10 @@ export default function HomePage() {
             <input
               type="file"
               accept=".pem,.txt,text/plain,application/x-pem-file,application/octet-stream"
+              onClick={() => {
+                setMessage('اختر ملف license-private.pem من مدير الملفات...');
+                setMessageType('info');
+              }}
               onChange={handleKeyFile}
               aria-label="اختيار ملف المفتاح الخاص"
               disabled={false}
